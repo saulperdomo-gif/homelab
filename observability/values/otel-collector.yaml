@@ -69,13 +69,13 @@ config:
     pipelines:
       traces:
         receivers: [otlp]
-        processors: [memory_limiter, resource/env, attributes/scrub, batch]
+        processors: [memory_limiter, k8s_attributes, resource/env, attributes/scrub, batch]
         exporters: [otlp/tempo, spanmetrics]
       metrics:
         receivers: [otlp, spanmetrics]
-        processors: [memory_limiter, resource/env, batch]
+        processors: [memory_limiter, k8s_attributes, resource/env, batch]
         exporters: [prometheusremotewrite]
       logs:
         receivers: [otlp]
-        processors: [memory_limiter, resource/env, attributes/scrub, batch]
+        processors: [memory_limiter, k8s_attributes, resource/env, attributes/scrub, batch]
         exporters: [otlphttp/loki]

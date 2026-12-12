@@ -12,4 +12,7 @@ v["exporters"]["otlphttp/loki"]["endpoint"] = "http://loki:3100/otlp"
 v["exporters"]["prometheusremotewrite"]["endpoint"] = "http://prometheus:9090/api/v1/write"
 v["extensions"] = {"health_check": {"endpoint": "0.0.0.0:13133"}}
 v["service"]["extensions"] = ["health_check"]
+# k8s_attributes is defined by the Helm chart preset; there is no Kubernetes in this rehearsal
+for p in v["service"]["pipelines"].values():
+    p["processors"] = [x for x in p["processors"] if x != "k8s_attributes"]
 print(yaml.safe_dump(v, sort_keys=False))

@@ -30,7 +30,7 @@ panels = [
     {"id": 4, "type": "table", "title": "Recent traces (click a trace id -> spans -> 'Logs for this span')",
      "datasource": TEMPO, "gridPos": {"x": 0, "y": 8, "w": 24, "h": 8},
      "targets": [{"refId": "A", "datasource": TEMPO, "queryType": "traceql", "limit": 20,
-                  "query": '{resource.service.name="demo-app" && status=error}'}]},
+                  "query": '{resource.service.name="demo-app" && status=error} with (most_recent=true)'}]},
     {"id": 5, "type": "logs", "title": "Logs (click trace_id -> opens the trace)",
      "datasource": LOKI, "gridPos": {"x": 0, "y": 16, "w": 24, "h": 10},
      "options": {"showTime": True, "enableLogDetails": True, "wrapLogMessage": True},

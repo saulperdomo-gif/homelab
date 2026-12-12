@@ -9,6 +9,15 @@
 | Helm installs (`install.sh`), operator `Instrumentation` injection, k8s manifests | **Not run.** The sandbox I built this in had no access to your cluster and blocked the Helm chart repos. Expect small fixes on first run (see "Likely first-run snags"). |
 | "What does the lab already run?" | **Not done.** The repo was empty and I couldn't reach your cluster. Run `./discover.sh` and decide per backend: reuse or install. |
 
+## First real install (2026-12-12, k3s 1.37, 3 nodes)
+Installed and verified: traces, logs and RED metrics for demo-app. Versions are pinned in `install.sh`. Where this differs from the sections below, this is current.
+- Loki and Tempo come from the `grafana-community` chart repo (the old Loki chart is now for Enterprise, the old Tempo chart is deprecated).
+- Loki: rules sidecar off (it could read every Secret), 7-day retention.
+- Grafana: namespaced Role instead of ClusterRole; password is generated (Secret `kps-grafana`), not `admin`.
+- kube-state-metrics skips Secrets and ConfigMaps; control-plane scrapes off for k3s; Prometheus has a 5Gi volume.
+- Collector: `memory_limiter` stays ahead of the chart's `k8s_attributes` processor.
+- Dashboard trace table uses `with (most_recent=true)`.
+
 ## What was deployed (namespace `observability`, app in `demo`)
 
 | Component | How | Role |
@@ -23,7 +32,7 @@
 | Dashboard "demo-app RED" | `dashboards/build.py` -> ConfigMap | Rate, Errors, p95 Duration, trace table, logs |
 
 Run: `./discover.sh`, then `./install.sh`, then
-`kubectl -n observability port-forward svc/kps-grafana 3000:80` (admin/admin).
+`kubectl -n observability port-forward svc/kps-grafana 3000:80` (user `admin`; password in the `kps-grafana` Secret).
 To reuse existing backends: `INSTALL_PROM=0 PROM_RW=... LOKI_OTLP=... TEMPO_OTLP=... ./install.sh`
 (Prometheus needs the remote-write receiver on; Loki must be 3.x with `allow_structured_metadata: true`.)
 Local rehearsal with no cluster: `test/run.sh` (needs Docker), Grafana at `localhost:3000`.

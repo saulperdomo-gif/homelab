@@ -2,6 +2,11 @@
 fullnameOverride: kps
 alertmanager:
   enabled: false
+# k3s runs these inside one process and does not expose them, so scraping them only shows "down"
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeProxy: {enabled: false}
+kubeEtcd: {enabled: false}
 prometheus:
   prometheusSpec:
     # Lets the OTel Collector PUSH metrics to /api/v1/write (prometheusremotewrite exporter).
@@ -9,12 +14,26 @@ prometheus:
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
     retention: 7d
+    retentionSize: 4GB
+    resources:
+      requests: {memory: 400Mi}
+      limits: {memory: 1Gi}
+    storageSpec:                  # default is emptyDir: metrics vanish with the pod
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: {requests: {storage: 5Gi}}
 grafana:
-  adminPassword: admin            # lab only
+  # no adminPassword: the chart generates one into the kps-grafana Secret
+  rbac:
+    namespaced: true              # Role in this namespace, not a ClusterRole that reads every Secret
+  resources:
+    requests: {memory: 256Mi}
+    limits: {memory: 512Mi}
   sidecar:
     dashboards:
       enabled: true               # loads any ConfigMap labelled grafana_dashboard=1
-      searchNamespace: ALL
+      searchNamespace: null       # dashboards are only in this namespace
   additionalDataSources:
     - name: Loki
       uid: loki
@@ -43,3 +62,6 @@ grafana:
           datasourceUid: prometheus
         nodeGraph:
           enabled: true
+kube-state-metrics:
+  collectors: [cronjobs, daemonsets, deployments, horizontalpodautoscalers, jobs, namespaces, nodes,
+               persistentvolumeclaims, persistentvolumes, pods, replicasets, resourcequotas, services, statefulsets]
