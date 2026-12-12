@@ -1,0 +1,45 @@
+# Prometheus + Grafana (+ node-exporter, kube-state-metrics). Skip this file if the lab already has them.
+fullnameOverride: kps
+alertmanager:
+  enabled: false
+prometheus:
+  prometheusSpec:
+    # Lets the OTel Collector PUSH metrics to /api/v1/write (prometheusremotewrite exporter).
+    enableRemoteWriteReceiver: true
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    retention: 7d
+grafana:
+  adminPassword: admin            # lab only
+  sidecar:
+    dashboards:
+      enabled: true               # loads any ConfigMap labelled grafana_dashboard=1
+      searchNamespace: ALL
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      url: http://loki.observability.svc:3100
+      jsonData:
+        derivedFields:            # log line -> trace
+          - name: trace_id
+            matcherType: label    # trace_id arrives as Loki structured metadata via OTLP
+            matcherRegex: trace_id
+            url: "$${__value.raw}"
+            datasourceUid: tempo
+            urlDisplayLabel: Open trace
+    - name: Tempo
+      uid: tempo
+      type: tempo
+      url: http://tempo.observability.svc:3200
+      jsonData:
+        tracesToLogsV2:           # trace -> its logs
+          datasourceUid: loki
+          spanStartTimeShift: "-5m"
+          spanEndTimeShift: "5m"
+          customQuery: true
+          query: '{service_name="$${__span.tags["service.name"]}"} | trace_id="$${__trace.traceId}"'
+        serviceMap:
+          datasourceUid: prometheus
+        nodeGraph:
+          enabled: true
