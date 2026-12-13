@@ -1,0 +1,16 @@
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: python
+  namespace: demo
+spec:
+  exporter:
+    endpoint: http://otel-collector.observability.svc:4318   # OTLP/HTTP (python uses http/protobuf)
+  propagators: [tracecontext, baggage]
+  sampler:
+    type: parentbased_traceidratio
+    argument: "1.0"                    # 100% in the lab; see NOTES.md for sampling talking points
+  python:
+    env:
+      - {name: OTEL_LOGS_EXPORTER, value: otlp}
+      - {name: OTEL_METRICS_EXPORTER, value: otlp}

@@ -1,0 +1,13 @@
+# open-telemetry/opentelemetry-operator. We only use its Instrumentation CRD + webhook,
+# so no cert-manager: the chart generates its own webhook cert.
+manager:
+  resources:
+    requests: {memory: 128Mi}
+    limits: {memory: 256Mi}
+  collectorImage:
+    repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib
+admissionWebhooks:
+  certManager:
+    enabled: false
+  autoGenerateCert:
+    enabled: true

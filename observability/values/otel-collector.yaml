@@ -1,0 +1,81 @@
+# open-telemetry/opentelemetry-collector (official chart). One central "gateway" Deployment.
+fullnameOverride: otel-collector      # -> Service name "otel-collector"
+mode: deployment
+replicaCount: 1
+image:
+  repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib
+command:
+  name: otelcol-contrib               # contrib build: has attributes, resource, spanmetrics, prometheusremotewrite, ...
+presets:
+  kubernetesAttributes:               # adds k8sattributes processor + RBAC: tags telemetry with pod/namespace/node
+    enabled: true
+ports:
+  jaeger-compact: {enabled: false}
+  jaeger-thrift: {enabled: false}
+  jaeger-grpc: {enabled: false}
+  zipkin: {enabled: false}
+resources:
+  limits: {cpu: 500m, memory: 512Mi}
+config:
+  receivers:
+    jaeger: null                      # drop chart defaults we don't use
+    prometheus: null
+    zipkin: null
+    otlp:
+      protocols:
+        grpc:
+          endpoint: ${env:MY_POD_IP}:4317
+        http:
+          endpoint: ${env:MY_POD_IP}:4318
+  processors:
+    memory_limiter:
+      check_interval: 5s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+    resource/env:                     # resource-level (per service/pod) attributes
+      attributes:
+        - {key: deployment.environment.name, value: homelab, action: upsert}
+    attributes/scrub:                 # span / log record attributes
+      actions:
+        - {key: http.request.header.authorization, action: delete}
+        - {key: http.request.header.cookie, action: delete}
+        - {key: lab.pipeline, value: otel-gateway, action: upsert}
+    batch:
+      send_batch_size: 8192
+      timeout: 5s
+  connectors:
+    spanmetrics:                      # traces -> RED metrics
+      histogram:
+        explicit:
+          buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2500ms, 5s]
+      dimensions:
+        - name: http.method
+        - name: http.status_code
+      metrics_flush_interval: 15s
+  exporters:
+    debug:
+      verbosity: basic
+    otlp/tempo:
+      endpoint: tempo.observability.svc:4317
+      tls:
+        insecure: true
+    otlphttp/loki:
+      endpoint: http://loki.observability.svc:3100/otlp
+    prometheusremotewrite:
+      endpoint: http://kps-prometheus.observability.svc:9090/api/v1/write
+      resource_to_telemetry_conversion:
+        enabled: true
+  service:
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, k8s_attributes, resource/env, attributes/scrub, batch]
+        exporters: [otlp/tempo, spanmetrics]
+      metrics:
+        receivers: [otlp, spanmetrics]
+        processors: [memory_limiter, k8s_attributes, resource/env, batch]
+        exporters: [prometheusremotewrite]
+      logs:
+        receivers: [otlp]
+        processors: [memory_limiter, k8s_attributes, resource/env, attributes/scrub, batch]
+        exporters: [otlphttp/loki]

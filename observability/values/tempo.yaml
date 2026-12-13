@@ -1,0 +1,16 @@
+# grafana/tempo chart (single binary, local storage).
+tempo:
+  reportingEnabled: false     # no usage statistics to Grafana
+  resources:
+    requests: {memory: 256Mi}
+    limits: {memory: 512Mi}
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+persistence:
+  enabled: true
+  size: 10Gi
