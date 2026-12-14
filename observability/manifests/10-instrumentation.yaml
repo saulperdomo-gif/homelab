@@ -9,7 +9,7 @@ spec:
   propagators: [tracecontext, baggage]
   sampler:
     type: parentbased_traceidratio
-    argument: "1.0"                    # 100% in the lab; see NOTES.md for sampling talking points
+    argument: "1.0"                    # 100% in the lab, since traffic is tiny
   python:
     env:
       - {name: OTEL_LOGS_EXPORTER, value: otlp}

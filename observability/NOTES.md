@@ -81,7 +81,7 @@ It consumes spans and emits `traces_span_metrics_calls_total` and `traces_span_m
 - `metrics`: **otlp and spanmetrics** (fan-in) -> memory_limiter, resource/env, batch -> Prometheus.
 - `logs`: otlp -> same processors -> Loki.
 
-## Things I found while testing (worth knowing, and good interview stories)
+## Things found while testing
 1. **Python logs**: with the current Python distro (0.67b1), setting `OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED=true` made logs silently not export. Removing it fixed it (the new `opentelemetry-instrumentation-logging` handles it). The CR therefore omits it. If you see no logs with an *older* operator-bundled Python image, add that env var back under `spec.python.env`.
 2. The operator injects `PYTHONPATH` into the container, which would affect `pip` too, so the Deployment runs `env -u PYTHONPATH pip install ...` first.
 3. `ghcr.io` image blobs were blocked in my sandbox, so local tests used the Docker Hub mirror `otel/opentelemetry-collector-contrib`. In your lab, either works.
@@ -93,19 +93,3 @@ It consumes spans and emits `traces_span_metrics_calls_total` and `traces_span_m
 - `install.sh` runs `pip install` in the app pod at startup, so the first `demo-app` readiness takes about 30 s.
 - Loki chart schema changes often; if it rejects `values/loki.yaml`, compare with the chart's `single-binary` example.
 - Grafana datasource strings use `$${...}` (escaped `$`); if links look literal, check the rendered datasource ConfigMap.
-
-## Five talking points
-
-1. **Collector: agent vs gateway.** The collector is a vendor-neutral pipeline: receive, process, export. *Agent* = one per node/pod (DaemonSet/sidecar): cheap local batching, host metadata, survives network blips. *Gateway* = a central Deployment: one place for scrubbing, sampling, routing and credentials to backends. Typical production setup is both: agents forward to a gateway. My lab uses just a gateway because it is one small cluster. I'd add a DaemonSet agent for node-level metadata and log collection.
-2. **Semantic conventions.** Standard attribute names (`service.name`, `http.request.method`, `k8s.pod.name`, `db.system`) are what make telemetry from different languages and vendors queryable the same way, and what lets dashboards and spanmetrics work without per-app tweaks. They also evolve (e.g. `http.method` -> `http.request.method`, `deployment.environment` -> `deployment.environment.name`), so pin versions and migrate deliberately. I hit this myself: the spanmetrics dimensions use the old HTTP names Python still emits by default.
-3. **Sampling.** Head sampling decides at trace start (cheap, e.g. `parentbased_traceidratio`), but can't know if the trace will error or be slow. Tail sampling in a gateway decides after the whole trace is seen (keep all errors and slow traces, sample the rest) but needs all spans of a trace on the same collector (load-balancing exporter by trace ID) and more memory. Lab: 100%, because traffic is tiny. Production: head-sample modestly in the SDK, tail-sample in the gateway. RED metrics should be computed *before* sampling (spanmetrics sits ahead of any sampler), so the numbers stay accurate.
-4. **Swapping backends.** Apps only speak OTLP to the collector. Moving from Tempo to Jaeger/Datadog/Grafana Cloud is an exporter change in one config file with zero app redeploys; you can even dual-export during a migration. That's the lock-in argument for OTel. The Loki hop shows the same: its native OTLP endpoint means no Promtail or log-format glue.
-5. **How it fits with Prometheus.** OTel doesn't replace Prometheus; it replaces the *instrumentation and transport*. Prometheus is still the TSDB and the query/alerting engine (PromQL). Here the collector pushes OTLP metrics via remote write (Prometheus also has a native OTLP receiver), and still scrapes infra (node-exporter, kube-state-metrics) the normal pull way. Trade-offs: push vs pull (no automatic `up` health signal for pushed apps), name mapping (dots become underscores, units become suffixes), and cardinality (resource attributes as labels can explode series; be selective). The collector can also scrape Prometheus endpoints, easing migration of old exporters.
-
-## Quick demo script for Monday
-1. Dashboard "demo-app RED": point at the errors panel (~6-8% by design) and p95 spikes (the 5% slow path).
-2. Click an error trace in the table: 3 spans (server `GET /checkout` -> client call -> server `GET /inventory`).
-3. Click the span's log icon: Loki opens filtered by that `trace_id`, with the exact log lines.
-4. Show `values/otel-collector.yaml`: one file, three pipelines. Then `kubectl get pod demo-app -o yaml | grep -A3 inject`: the only OTel thing in the workload is an annotation.
-
-Screenshots from my local verification: `docs/01-red-dashboard.png`, `docs/02-trace-with-logs.png`.
