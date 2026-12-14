@@ -70,7 +70,9 @@
             "uid": "prometheus"
           },
           "expr": "max by (http_url) (httpcheck_status{http_status_class=\"2xx\"})",
-          "legendFormat": "{{http_url}}"
+          "legendFormat": "{{http_url}}",
+          "instant": true,
+          "range": false
         }
       ]
     },
