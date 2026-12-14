@@ -20,7 +20,7 @@ kubectl apply -f manifests/00-namespaces.yaml
 [ "$INSTALL_TEMPO" = 1 ] && helm upgrade --install tempo grafana-community/tempo --version 3.2.2 -n $NS -f values/tempo.yaml --wait --timeout 10m
 
 helm upgrade --install otel-operator open-telemetry/opentelemetry-operator --version 0.131.0 -n $NS -f values/otel-operator.yaml --wait --timeout 10m
-# JELLYFIN=1 adds an up/down check and dashboard for a Jellyfin server on the LAN
+# JELLYFIN=1 adds up/down checks, metrics and a dashboard for a Jellyfin server on the LAN
 JELLYFIN=${JELLYFIN:-0}; extra=(); [ "$JELLYFIN" = 1 ] && extra=(-f values/otel-collector-jellyfin.yaml)
 helm upgrade --install otel-collector open-telemetry/opentelemetry-collector --version 0.184.3 -n $NS -f values/otel-collector.yaml "${extra[@]}" \
   --set-string config.exporters.prometheusremotewrite.endpoint="$PROM_RW" \
