@@ -1,0 +1,13 @@
+# Extra values, layered on top of otel-collector.yaml: probe Jellyfin (LAN address; edit for your network)
+config:
+  receivers:
+    httpcheck:
+      collection_interval: 30s
+      targets:
+        - {method: GET, endpoint: "http://192.168.1.110:8096/health"}
+  service:
+    pipelines:
+      metrics/jellyfin:
+        receivers: [httpcheck]
+        processors: [memory_limiter, batch]
+        exporters: [prometheusremotewrite]
